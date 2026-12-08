@@ -8,13 +8,13 @@
   "kotelna": {
    "lng": 14.426,
    "lat": 50.091,
-   "sprite": "pins/kotelna.png",
+   "sprite": "pins/kotelna.webp",
    "size": [
     144,
     340
    ],
    "pass": "pinsE",
-   "selected": "pins/kotelna-selected.png",
+   "selected": "pins/kotelna-selected.webp",
    "selectedSize": [
     178,
     178
@@ -24,13 +24,13 @@
   "sedm": {
    "lng": 14.4228,
    "lat": 50.0892,
-   "sprite": "pins/sedm.png",
+   "sprite": "pins/sedm.webp",
    "size": [
     142,
     340
    ],
    "pass": "pinsW",
-   "selected": "pins/sedm-selected.png",
+   "selected": "pins/sedm-selected.webp",
    "selectedSize": [
     176,
     178
@@ -40,13 +40,13 @@
   "strecha": {
    "lng": 14.4243,
    "lat": 50.0872,
-   "sprite": "pins/strecha.png",
+   "sprite": "pins/strecha.webp",
    "size": [
     144,
     338
    ],
    "pass": "pinsE",
-   "selected": "pins/strecha-selected.png",
+   "selected": "pins/strecha-selected.webp",
    "selectedSize": [
     178,
     178
@@ -56,13 +56,13 @@
   "vyhled": {
    "lng": 14.4216,
    "lat": 50.09,
-   "sprite": "pins/vyhled.png",
+   "sprite": "pins/vyhled.webp",
    "size": [
     144,
     340
    ],
    "pass": "pinsW",
-   "selected": "pins/vyhled-selected.png",
+   "selected": "pins/vyhled-selected.webp",
    "selectedSize": [
     178,
     178
@@ -72,13 +72,13 @@
   "uhelna": {
    "lng": 14.4249,
    "lat": 50.0899,
-   "sprite": "pins/uhelna.png",
+   "sprite": "pins/uhelna.webp",
    "size": [
     144,
     338
    ],
    "pass": "pinsE",
-   "selected": "pins/uhelna-selected.png",
+   "selected": "pins/uhelna-selected.webp",
    "selectedSize": [
     176,
     178
@@ -88,7 +88,7 @@
   "roh": {
    "lng": 14.4222,
    "lat": 50.0907,
-   "sprite": "pins/roh.png",
+   "sprite": "pins/roh.webp",
    "size": [
     136,
     338
@@ -98,13 +98,13 @@
   "lampiony": {
    "lng": 14.4243,
    "lat": 50.0913,
-   "sprite": "pins/lampiony.png",
+   "sprite": "pins/lampiony.webp",
    "size": [
     144,
     338
    ],
    "pass": "pinsE",
-   "selected": "pins/lampiony-selected.png",
+   "selected": "pins/lampiony-selected.webp",
    "selectedSize": [
     178,
     178
@@ -114,7 +114,7 @@
   "sklep": {
    "lng": 14.4236,
    "lat": 50.0884,
-   "sprite": "pins/sklep.png",
+   "sprite": "pins/sklep.webp",
    "size": [
     136,
     338
@@ -182,7 +182,7 @@
  "user": {
   "lng": 14.4212,
   "lat": 50.0876,
-  "sprite": "pins/user.png",
+  "sprite": "pins/user.webp",
   "size": [
    62,
    64

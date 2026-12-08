@@ -37,6 +37,7 @@
 
   window.STORY = {
     assets: new URL('assets/v2/', document.currentScript.src).href,
+    version: new URL(document.currentScript.src).search,
     screens: {
       now: { live: true, still: 'Z1.webp' },
       search: { still: 'now-search-rest.webp', ambient: { clip: 'now-search.mp4', from: 0.4 } },

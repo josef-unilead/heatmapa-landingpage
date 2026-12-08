@@ -20,12 +20,11 @@
   const reflection = $('reflection');
   const live = $('live');
   const mapFrame = $('map');
-  mapFrame.src = `${ROOT}mapa.html#${encodeURIComponent(window.MAPBOX_TOKEN || document.documentElement.dataset.mapboxToken || '')}`;
   const heroStores = [...document.querySelectorAll('#stores .store')];
   $('sheetStores').innerHTML = heroStores.map((store, index) => {
     const code = ['qr-app-store', 'qr-google-play'][index];
     const name = ['App Store', 'Google Play'][index];
-    return `<div class="sheet-col"><img class="sheet-qr" src="${ROOT}assets/brand/${code}.svg" width="148" height="148" alt="QR kód: Heatmapa v ${name}">${store.outerHTML}</div>`;
+    return `<div class="sheet-col"><img class="sheet-qr" loading="lazy" src="${ROOT}assets/brand/${code}.svg${data.version || ''}" width="148" height="148" alt="QR kód: Heatmapa v ${name}">${store.outerHTML}</div>`;
   }).join('');
   $('year').textContent = new Date().getFullYear();
   const chrome = { '3d': $('chrome3d'), '2d': $('chrome2d') };
@@ -60,7 +59,7 @@
   const at = (label) => { window.__step = [Date.now(), label]; };
 
   const state = { screen: 'none', anchor: 'none', wanted: 'none', stop: null, stack: [], mode: '3d', card: 0, running: false, entered: false, mapReady: false, byUser: false, touched: {} };
-  const vis = { face: -1, clipOn: false, ambient: null };
+  const vis = { face: -1, clipOn: false, ambient: null, soft: null, revealing: false };
   const frozen = new Map();
 
   data.stops.forEach((stop, index) => {
@@ -108,39 +107,189 @@
     });
   }
 
-  const images = new Map();
-  function image(file) {
-    if (!images.has(file)) {
-      images.set(file, new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => Promise.race([img.decode ? img.decode().catch(() => {}) : null, wait(500)]).then(() => resolve(img));
-        img.onerror = () => { images.delete(file); reject(new Error(`image ${file} failed`)); };
-        img.src = data.assets + file;
-      }));
-    }
-    return images.get(file);
-  }
+  const VERSION = data.version || '';
+  const link = navigator.connection || {};
+  const lean = !!link.saveData || /(^|-)2g$/.test(link.effectiveType || '');
+  const thrifty = lean || compact.matches || matchMedia('(pointer: coarse)').matches;
+  let stillOnly = reduced || lean;
+  const jobs = [];
+  const flying = { all: 0, clips: 0 };
+  const mapLoad = { asked: false, since: 0, none: false };
+  const clipsOpen = () => mapLoad.none || (mapLoad.asked && (state.mapReady || (state.wanted !== 'none' && !isLive(state.wanted)) || performance.now() - mapLoad.since > 7000));
 
-  const clipUrls = new Map();
-  function preload(file) {
-    if (!clipUrls.has(file)) {
-      clipUrls.set(file, fetch(data.assets + file).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch(() => data.assets + file));
-    }
-    return clipUrls.get(file);
-  }
-
-  function preloadFrom(screen) {
-    Object.entries(data.paths).forEach(([key, moves]) => {
-      if (!key.startsWith(`${screen}>`)) return;
-      moves.forEach((move) => {
-        preload(move.clip);
-        const target = data.screens[move.to];
-        if (!target.live) image(target.ambient && target.ambient.clip === move.clip ? target.still : move.end);
+  function drain() {
+    jobs.sort((a, b) => a.rank - b.rank);
+    for (let i = 0; i < jobs.length;) {
+      const job = jobs[i];
+      const free = job.clip ? flying.clips < 1 && flying.all < 3 && clipsOpen() : job.rank === 0 || flying.all < 3;
+      if (!free) { i += 1; continue; }
+      jobs.splice(i, 1);
+      job.started = true;
+      flying.all += 1;
+      if (job.clip) flying.clips += 1;
+      job.run().finally(() => {
+        flying.all -= 1;
+        if (job.clip) flying.clips -= 1;
+        drain();
       });
+    }
+  }
+
+  function enqueue(rank, isClip, run) {
+    const job = { rank, clip: isClip, run, started: false };
+    jobs.push(job);
+    drain();
+    return job;
+  }
+
+  function hurry(job, rank) {
+    if (!job || job.started || rank >= job.rank) return;
+    job.rank = rank;
+    drain();
+  }
+
+  let refineTimer = 0;
+  function arrived() {
+    clearTimeout(refineTimer);
+    refineTimer = setTimeout(refine, 30);
+  }
+
+  const ready = (img) => (img.decode ? Promise.race([img.decode().catch(() => {}), wait(400)]) : Promise.resolve());
+
+  const images = new Map();
+  function image(file, rank = 0) {
+    let entry = images.get(file);
+    if (entry) {
+      hurry(entry.job, rank);
+      return entry.promise;
+    }
+    entry = { image: null, job: null, promise: null };
+    images.set(file, entry);
+    entry.promise = new Promise((resolve, reject) => {
+      entry.job = enqueue(rank, false, () => new Promise((finish) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.fetchPriority = rank < 2 ? 'high' : 'low';
+        img.onload = () => {
+          const done = () => {
+            entry.image = img;
+            resolve(img);
+            finish();
+            arrived();
+          };
+          if (rank < 2) ready(img).then(done);
+          else done();
+        };
+        img.onerror = () => {
+          images.delete(file);
+          reject(new Error(`image ${file} failed`));
+          finish();
+        };
+        img.src = data.assets + file + VERSION;
+      }));
     });
-    (data.hotspots[screen] || []).forEach((spot) => { if (spot.push && data.screens[spot.push]) image(data.screens[spot.push].still); });
-    const index = data.stops.findIndex((s) => s.screen === screen);
-    [index - 1, index + 1].forEach((i) => { if (data.stops[i] && !isLive(data.stops[i].screen)) image(data.screens[data.stops[i].screen].still); });
+    entry.promise.catch(() => {});
+    return entry.promise;
+  }
+  const sharp = (file) => (images.get(file) || {}).image || null;
+
+  const clips = new Map();
+  function preload(file, rank = 2) {
+    let entry = clips.get(file);
+    if (entry) {
+      hurry(entry.job, rank);
+      return entry.promise;
+    }
+    entry = { url: null, job: null, promise: null };
+    clips.set(file, entry);
+    entry.promise = new Promise((resolve) => {
+      entry.job = enqueue(rank, true, () => fetch(data.assets + file + VERSION, { priority: 'low' })
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.blob();
+        })
+        .then((blob) => {
+          entry.url = URL.createObjectURL(blob);
+          resolve(entry.url);
+          arrived();
+        })
+        .catch(() => {
+          clips.delete(file);
+          resolve(null);
+        }));
+    });
+    return entry.promise;
+  }
+  const clipReady = (file) => !!(clips.get(file) || {}).url;
+  const worth = (move) => !thrifty || !!(data.screens[move.to].ambient && data.screens[move.to].ambient.clip === move.clip);
+
+  const previews = new Map();
+  const previewsReady = Promise.race([
+    Promise.all(Object.entries(window.STORY_PREVIEWS || {}).map(([screen, uri]) => {
+      const img = new Image();
+      img.src = uri;
+      return (img.decode ? img.decode() : new Promise((resolve) => { img.onload = resolve; })).then(() => previews.set(screen, img), () => {});
+    })),
+    wait(400),
+  ]);
+
+  async function pick(screen) {
+    const kept = frozen.get(screen);
+    if (kept) return { source: kept.canvas, soft: false };
+    const file = data.screens[screen].still;
+    const full = sharp(file);
+    if (full) {
+      await ready(full);
+      return { source: full, soft: false };
+    }
+    const loading = image(file, 0);
+    await previewsReady;
+    const preview = previews.get(screen);
+    if (preview) return { source: preview, soft: true };
+    const loaded = await Promise.race([loading.catch(() => null), wait(4000).then(() => null)]);
+    if (!loaded) throw new Error(`still ${file} is not available`);
+    return { source: loaded, soft: false };
+  }
+
+  function plan(screen) {
+    const info = data.screens[screen];
+    if (!info) return;
+    jobs.forEach((job) => { job.rank = Math.max(job.rank, 7); });
+    const index = data.stops.findIndex((stop) => stop.screen === screen);
+    const stillOf = (name) => data.screens[name].still;
+    if (info.still) image(info.still, 0);
+    if (index >= 0) [index + 1, index - 1].forEach((i) => { if (data.stops[i]) image(stillOf(data.stops[i].screen), 1); });
+    if (!stillOnly) {
+      if (info.ambient) preload(info.ambient.clip, 2);
+      const next = index >= 0 && data.stops[index + 1];
+      const forward = next && data.paths[`${screen}>${next.screen}`];
+      if (forward) forward.forEach((move) => {
+        if (!worth(move)) return;
+        preload(move.clip, 2);
+        const to = data.screens[move.to];
+        const end = to.live ? null : to.ambient && to.ambient.clip === move.clip ? to.still : move.end;
+        if (end) image(end, 2);
+      });
+    }
+    if (index >= 0) {
+      data.stops
+        .map((stop, i) => [Math.abs(i - index), stop.screen])
+        .filter(([distance]) => distance > 1)
+        .sort((a, b) => a[0] - b[0])
+        .forEach(([, name]) => image(stillOf(name), 3));
+    }
+    if (!stillOnly && !thrifty) {
+      Object.entries(data.paths).forEach(([key, moves]) => {
+        if (!key.startsWith(`${screen}>`)) return;
+        moves.forEach((move) => {
+          preload(move.clip, 4);
+          const target = data.screens[move.to];
+          if (!target.live) image(target.ambient && target.ambient.clip === move.clip ? target.still : move.end, 4);
+        });
+      });
+    }
+    if (!thrifty) (data.hotspots[screen] || []).forEach((spot) => { if (spot.push && data.screens[spot.push]) image(data.screens[spot.push].still, 5); });
+    drain();
   }
 
   function radiusOf([, , w, h]) {
@@ -235,6 +384,7 @@
   function hints() {
     const idle = state.entered && !state.running;
     screenEl.classList.toggle('busy', state.running);
+    screenEl.toggleAttribute('data-live', idle && isLive(state.screen) && vis.face < 0 && !vis.clipOn);
     post({ type: 'hint', on: idle && state.screen === 'now' && !state.card && !state.touched.now });
     if (idle && cued.screen !== state.screen) {
       cued.screen = state.screen;
@@ -286,7 +436,7 @@
     screenEl.dataset.card = String(index);
     post({ type: 'select', key: cardsCfg.keys[index - 1] });
     hints();
-    if (!cardImages[0].getAttribute('src')) cardImages.forEach((img, i) => { img.src = `${data.assets}card-single-${i + 1}.webp`; });
+    if (!cardImages[0].getAttribute('src')) cardImages.forEach((img, i) => { img.src = `${data.assets}card-single-${i + 1}.webp${VERSION}`; });
     const target = { transform: `translateX(${trackX(index)}px)` };
     if (!previous) {
       await cardImages[index - 1].decode().catch(() => {});
@@ -332,6 +482,7 @@
 
   let ambientJob = Promise.resolve();
   let ambientToken = 0;
+  let ambientFor = null;
 
   async function freeze() {
     ambientToken += 1;
@@ -450,13 +601,13 @@
   }
 
   function standby(screen) {
-    if (reduced) return;
+    if (stillOnly) return;
     const open = (data.hotspots[screen] || []).find((spot) => spot.push && data.paths[`${screen}>${spot.push}`]);
     const index = data.stops.findIndex((stop) => stop.screen === state.anchor);
     const next = data.stops[index + 1];
     const parent = state.stack[state.stack.length - 1];
     const path = (parent && data.paths[`${screen}>${parent}`]) || (open ? data.paths[`${screen}>${open.push}`] : next && data.paths[`${screen}>${next.screen}`]);
-    if (path) precue(path[0].clip);
+    if (path && clipReady(path[0].clip)) precue(path[0].clip);
   }
 
   async function cue(file, time = 0) {
@@ -466,6 +617,7 @@
       [clip, spare] = [spare, clip];
     }
     const url = await preload(file);
+    if (!url) throw new Error(`clip ${file} is not available`);
     at(`cue-load ${file}`);
     if (clip.dataset.file !== file) {
       clip.dataset.file = file;
@@ -484,25 +636,37 @@
 
   async function startClip() {
     at('startClip');
+    let refused = false;
     const shown = new Promise((resolve) => {
       const timer = setTimeout(resolve, 320);
       if (clip.requestVideoFrameCallback) clip.requestVideoFrameCallback(() => { clearTimeout(timer); resolve(); });
     });
-    await Promise.race([clip.play().catch(() => {}), wait(700)]);
+    await Promise.race([clip.play().catch(() => { refused = true; }), wait(700)]);
     await shown;
+    if (refused || clip.paused) {
+      stillOnly = true;
+      return false;
+    }
+    return true;
   }
 
   function startAmbient(screen) {
     const ambient = data.screens[screen].ambient;
-    if (!ambient || reduced) return;
+    if (!ambient || stillOnly) return;
+    if (!clipReady(ambient.clip)) {
+      preload(ambient.clip, 2);
+      return;
+    }
+    if (ambientFor === screen) return;
     const kept = frozen.get(screen);
     frozen.delete(screen);
     const token = (ambientToken += 1);
+    ambientFor = screen;
     ambientJob = (async () => {
       try {
         await cue(ambient.clip, kept ? kept.time : ambient.from);
         if (token !== ambientToken) return;
-        await startClip();
+        if (!(await startClip())) throw new Error('playback refused');
         if (token !== ambientToken) { clip.pause(); return; }
         trace('ambient');
         vis.clipOn = true;
@@ -510,6 +674,8 @@
         await fade(clip, true, kept ? 120 : 240);
       } catch (error) {
         if (token === ambientToken) settle(clip, { opacity: 0 });
+      } finally {
+        if (ambientFor === screen) ambientFor = null;
       }
     })();
   }
@@ -530,7 +696,7 @@
       try {
         await cue(ambient.clip, ambient.from);
         if (token !== ambientToken) return;
-        await startClip();
+        if (!(await startClip())) throw new Error('playback refused');
         if (token !== ambientToken) { clip.pause(); return; }
         vis.clipOn = true;
         vis.ambient = ambient;
@@ -573,7 +739,7 @@
     if (move.tap && !state.byUser) await tap(move.tap);
     if (fromLive && !toLive) closeCard(false);
     const ended = once(clip, 'ended', (clip.duration || 1) * 1000 + 900);
-    await startClip();
+    if (!(await startClip())) throw new Error('playback refused');
     settle(clip, { opacity: 1 });
     vis.clipOn = true;
     trace('clip-show');
@@ -605,13 +771,22 @@
 
   async function travel(target, fallback) {
     const from = state.screen;
-    const path = !reduced && data.paths[`${from}>${target}`];
+    const path = !stillOnly && data.paths[`${from}>${target}`];
     const stale = path && path[0].until && vis.ambient && clip.currentTime > path[0].until;
-    if (path && !stale) {
+    const usable = (move) => {
+      if (!worth(move)) return false;
+      const to = data.screens[move.to];
+      const end = isLive(move.to) ? null : to.ambient && to.ambient.clip === move.clip ? to.still : move.end;
+      if (end && !sharp(end)) image(end, 1);
+      if (!clipReady(move.clip)) preload(move.clip, 2);
+      return clipReady(move.clip) && (end ? !!sharp(end) : state.mapReady);
+    };
+    if (path && !stale && path.map(usable).every(Boolean)) {
       try {
         for (const move of path) await playStep(move);
         return;
       } catch (error) {
+        clip.pause();
         settle(clip, { opacity: 0 });
         vis.clipOn = false;
       }
@@ -621,55 +796,77 @@
     startAmbient(target);
   }
 
-  const sourceOf = async (screen) => {
-    at(`source ${screen}`);
-    return isLive(screen) ? null : (frozen.get(screen) || {}).canvas || image(data.screens[screen].still);
-  };
-
   async function toAnchor(target) {
     state.stack = [];
     frozen.clear();
     await travel(target, async (from) => {
       if (isLive(from) && !isLive(target)) closeCard(false);
       if (isLive(target)) cleanLive();
-      const source = await sourceOf(target);
+      const { source, soft } = isLive(target) && state.mapReady ? { source: null, soft: false } : await pick(target);
       setView(target);
       await toStill(source, 320);
+      vis.soft = soft ? target : null;
       if (isLive(from) && !isLive(target)) resetLive();
     });
     state.anchor = target;
-    preloadFrom(target);
-  }
-
-  function waitForMap() {
-    if (state.mapReady) return Promise.resolve();
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, 6000);
-      const check = setInterval(() => { if (state.mapReady) { clearInterval(check); clearTimeout(timer); resolve(); } }, 60);
-    });
+    plan(target);
   }
 
   async function enter() {
     at('enter');
     const first = state.wanted;
-    await toStill(await image(data.screens[first].still));
+    const { source, soft } = await pick(first);
+    await toStill(source);
+    vis.soft = soft ? first : null;
     setView('none');
     if (reduced || compact.matches) await animate(phone, { opacity: 0 }, { opacity: 1 }, 500);
     else await animate(phone, { opacity: 0, transform: 'translateY(70px) rotateX(16deg) rotateY(-18deg) rotateZ(2deg) scale(0.92)' }, { opacity: 1, transform: 'none' }, 1400);
     state.entered = true;
+    setView(first);
+    state.screen = first;
     if (isLive(first)) {
-      await waitForMap();
-      await wait(120);
-      setView(first);
-      state.screen = first;
-      await toStill(null, 420);
+      if (state.mapReady) {
+        await wait(120);
+        await toStill(null, 420);
+        vis.soft = null;
+      }
     } else {
-      setView(first);
-      state.screen = first;
       startAmbient(first);
     }
     state.anchor = first;
-    preloadFrom(first);
+    plan(first);
+  }
+
+  function refine() {
+    if (!state.entered || state.running) return;
+    const screen = state.screen;
+    const info = data.screens[screen];
+    if (!info) return;
+    const full = vis.soft === screen && sharp(info.still);
+    if (full) {
+      vis.soft = null;
+      manual(async () => {
+        await ready(full);
+        if (vis.clipOn && vis.face >= 0) paint(vis.face, full);
+        else await toStill(full, 220);
+      });
+      return;
+    }
+    if (isLive(screen) && state.mapReady && vis.face >= 0 && !vis.clipOn && !vis.revealing) {
+      vis.revealing = true;
+      manual(async () => {
+        try {
+          await wait(120);
+          await toStill(null, 420);
+          vis.soft = null;
+        } finally {
+          vis.revealing = false;
+        }
+      });
+      return;
+    }
+    if (info.ambient && !vis.clipOn && !vis.ambient) startAmbient(screen);
+    standby(screen);
   }
 
   async function pump() {
@@ -689,6 +886,7 @@
       standby(state.screen);
       hints();
       flush();
+      arrived();
     }
   }
 
@@ -704,11 +902,12 @@
     } finally {
       state.running = false;
       state.byUser = false;
-      preloadFrom(state.screen);
+      plan(state.screen);
       standby(state.screen);
       hints();
       pump();
       flush();
+      arrived();
     }
   }
 
@@ -716,26 +915,29 @@
     if (!data.screens[screen]) return;
     state.stack.push(state.screen);
     await travel(screen, async () => {
-      const source = await sourceOf(screen);
+      const { source, soft } = await pick(screen);
       setView(screen);
       await slideIn(source);
+      vis.soft = soft ? screen : null;
     });
   });
 
   const goBack = () => manual(async () => {
     const target = state.stack.pop() || state.anchor;
     await travel(target, async (from, stale) => {
-      const source = await sourceOf(target);
+      const { source, soft } = isLive(target) && state.mapReady ? { source: null, soft: false } : await pick(target);
       setView(target);
       if (stale) await dismiss(source);
       else await slideOut(source);
+      vis.soft = soft ? target : null;
     });
   });
 
   const switchTo = (screen) => manual(async () => {
-    const source = await sourceOf(screen);
+    const { source, soft } = await pick(screen);
     setView(screen);
     await toStill(source, 140);
+    vis.soft = soft ? screen : null;
     state.screen = screen;
   });
 
@@ -751,6 +953,8 @@
     state.stop = stopId;
     mark(stopId);
     state.wanted = stop.screen;
+    loadMapWhenCalm();
+    plan(stop.screen);
     pump();
   }
 
@@ -814,7 +1018,8 @@
       else scrollTo({ top: 0, behavior });
       return;
     }
-    if (!lock.stop && scrollY > rests[last] + 24) {
+    const pinned = Math.abs(stage.getBoundingClientRect().top - navEl.offsetHeight) < 3;
+    if (!lock.stop && scrollY > rests[last] + 24 && !pinned) {
       if (direction < 0) reveal(stopEls[last].dataset.stop);
       else scrollTo({ top: limit, behavior });
       return;
@@ -1078,6 +1283,12 @@
     if (waiting && !state.running && waiting.view === state.screen) runSpot(waiting.d);
   }
 
+  hot.addEventListener('pointerdown', (event) => {
+    const button = event.target.closest('button');
+    const wanted = button && (button.dataset.push || button.dataset.to);
+    if (wanted && data.screens[wanted] && data.screens[wanted].still) image(data.screens[wanted].still, 0);
+  }, { passive: true });
+
   hot.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -1145,7 +1356,18 @@
 
   addEventListener('message', (event) => {
     const message = event.data || {};
-    if (message.type === 'map-idle') { state.mapReady = true; post({ type: 'config', smoothWheel: smooth.on }); hints(); return; }
+    if (message.type === 'map-idle') {
+      const first = !state.mapReady;
+      state.mapReady = true;
+      post({ type: 'config', smoothWheel: smooth.on });
+      hints();
+      if (first) {
+        if (!chrome['2d'].getAttribute('src')) chrome['2d'].src = `${data.assets}chrome-2d.webp${VERSION}`;
+        drain();
+        arrived();
+      }
+      return;
+    }
     if (message.type === 'wheel') { if (smooth.on && sheetEl.hidden) smoothWheel(message.deltaY, message.deltaMode); return; }
     if (message.type === 'swipe') {
       if (compact.matches && sheetEl.hidden && Math.abs(message.dy) >= 26 && Math.abs(message.dy) > Math.abs(message.dx) * 1.2) page(message.dy < 0 ? 1 : -1);
@@ -1201,21 +1423,24 @@
   addEventListener('scroll', flow, { passive: true });
   if (compact.matches) {
     const swipe = { id: null, x: 0, y: 0 };
-    stage.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse') return;
-      swipe.id = event.pointerId;
-      swipe.x = event.clientX;
-      swipe.y = event.clientY;
+    document.documentElement.dataset.paged = '';
+    [stage, $('top')].forEach((area) => {
+      area.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        swipe.id = event.pointerId;
+        swipe.x = event.clientX;
+        swipe.y = event.clientY;
+      });
+      area.addEventListener('pointerup', (event) => {
+        if (event.pointerId !== swipe.id) return;
+        swipe.id = null;
+        const dx = event.clientX - swipe.x;
+        const dy = event.clientY - swipe.y;
+        if (Math.abs(dy) < 36 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+        page(dy < 0 ? 1 : -1);
+      });
+      area.addEventListener('pointercancel', () => { swipe.id = null; });
     });
-    stage.addEventListener('pointerup', (event) => {
-      if (event.pointerId !== swipe.id) return;
-      swipe.id = null;
-      const dx = event.clientX - swipe.x;
-      const dy = event.clientY - swipe.y;
-      if (Math.abs(dy) < 36 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
-      page(dy < 0 ? 1 : -1);
-    });
-    stage.addEventListener('pointercancel', () => { swipe.id = null; });
     const roll = { sum: 0, at: 0, idle: 0 };
     addEventListener('wheel', (event) => {
       if (!sheetEl.hidden || event.ctrlKey) return;
@@ -1287,8 +1512,39 @@
     if (!reduced) new IntersectionObserver(([entry]) => { shown = entry.isIntersecting; if (shown) requestAnimationFrame(tick); }).observe(footerLogo);
   }
 
+  const calm = { touching: false, moved: 0, timer: 0 };
+  addEventListener('touchstart', () => { calm.touching = true; }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((type) => addEventListener(type, () => { calm.touching = false; calm.moved = performance.now(); }, { passive: true }));
+  addEventListener('scroll', () => { calm.moved = performance.now(); }, { passive: true });
+
+  function loadMapWhenCalm() {
+    if (mapLoad.asked) return;
+    clearTimeout(calm.timer);
+    if (!calm.touching && !state.running && performance.now() - calm.moved > 450) loadMap();
+    else calm.timer = setTimeout(loadMapWhenCalm, 150);
+  }
+
+  function loadMap() {
+    if (mapLoad.asked) return;
+    mapLoad.asked = true;
+    mapLoad.since = performance.now();
+    const given = window.MAPBOX_TOKEN || document.documentElement.dataset.mapboxToken || '';
+    const token = given.startsWith('pk.') ? given : '';
+    if (!token) {
+      mapLoad.none = true;
+      drain();
+      return;
+    }
+    const dense = devicePixelRatio || 1;
+    const ratio = Math.min(dense, fine ? 3 : 2, Math.max(1, Math.ceil(dense * (screenEl.clientWidth / APP_W) * 4) / 4));
+    chrome['3d'].src = `${data.assets}chrome-3d.webp${VERSION}`;
+    mapFrame.src = `${ROOT}mapa.html${VERSION ? `${VERSION}&` : '?'}r=${ratio}#${encodeURIComponent(token)}`;
+    setTimeout(drain, 7100);
+  }
+
   place();
   onScroll();
-  preloadFrom('now');
+  plan('now');
+  Promise.race([Promise.all([image(data.screens.now.still, 0), image(data.screens[data.stops[1].screen].still, 1)]).catch(() => {}), wait(1800)]).then(loadMapWhenCalm);
   window.__story = { state, vis, openCard, closeCard, toggleMode, jump, step, go, pushTo, goBack, openSheet, restOf, clip: () => clip };
 })();

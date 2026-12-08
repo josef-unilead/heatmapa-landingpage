@@ -21,6 +21,12 @@
 </head>
 <body>
 <div id="map"></div>
+<script>
+  const query = new URLSearchParams(location.search);
+  const ratio = Number(query.get('r'));
+  if (ratio > 0 && ratio < window.devicePixelRatio) Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio });
+  const TAG = query.get('v') ? `?v=${query.get('v')}` : '';
+</script>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
 <script>
   const APP_W = 402;
@@ -41,7 +47,7 @@
   });
 
   async function start() {
-    const manifest = await (await fetch(`${BASE}manifest.json`)).json();
+    const manifest = await (await fetch(`${BASE}manifest.json${TAG}`)).json();
     const home = manifest.home;
     const empty = { top: 0, left: 0, right: 0, bottom: 0 };
     let mode = '3d';
@@ -98,9 +104,9 @@
     map.on('style.load', async () => {
       const entries = Object.entries(manifest.pins);
       await Promise.all([
-        ...entries.map(async ([key, pin]) => map.addImage(key, await image(BASE + pin.sprite), { pixelRatio: manifest.px })),
-        ...entries.filter(([, pin]) => pin.selected).map(async ([key, pin]) => map.addImage(`${key}-selected`, await image(BASE + pin.selected), { pixelRatio: manifest.px })),
-        image(BASE + manifest.user.sprite).then((el) => map.addImage('user', el, { pixelRatio: manifest.px })),
+        ...entries.map(async ([key, pin]) => map.addImage(key, await image(BASE + pin.sprite + TAG), { pixelRatio: manifest.px })),
+        ...entries.filter(([, pin]) => pin.selected).map(async ([key, pin]) => map.addImage(`${key}-selected`, await image(BASE + pin.selected + TAG), { pixelRatio: manifest.px })),
+        image(BASE + manifest.user.sprite + TAG).then((el) => map.addImage('user', el, { pixelRatio: manifest.px })),
       ]);
       map.addSource('user', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [manifest.user.lng, manifest.user.lat] } } });
       map.addSource('pins', {
@@ -164,17 +170,30 @@
       const centre = map.unproject([window.innerWidth / 2, window.innerHeight / 2]);
       map[animate ? 'easeTo' : 'jumpTo']({ center: centre, padding: empty, duration: 300 });
     };
+    let solid = true;
+    const show3d = (on) => {
+      if (solid === on) return;
+      solid = on;
+      map.setConfigProperty('basemap', 'show3dObjects', on);
+    };
+    const near = (a, b, slack) => Math.abs(a - b) < slack;
     const setMode = (next, animate) => {
       mode = next;
-      map.setConfigProperty('basemap', 'show3dObjects', next === '3d');
-      map[animate ? 'easeTo' : 'jumpTo']({ pitch: next === '3d' ? 60 : 0, bearing: 0, duration: 300 });
+      show3d(next === '3d');
+      const pitch = next === '3d' ? 60 : 0;
+      if (near(map.getPitch(), pitch, 0.01) && near(map.getBearing(), 0, 0.01)) return;
+      map[animate ? 'easeTo' : 'jumpTo']({ pitch, bearing: 0, duration: 300 });
     };
     const goHome = (animate) => {
       selected = null;
       mark(null);
       controlsBottom(false, manifest.cardStrip);
       mode = '3d';
-      map.setConfigProperty('basemap', 'show3dObjects', true);
+      show3d(true);
+      const centre = map.getCenter();
+      const padding = map.getPadding();
+      const rested = near(centre.lng, home.center[0], 1e-7) && near(centre.lat, home.center[1], 1e-7) && near(map.getZoom(), home.zoom + zoomShift, 1e-4) && near(map.getPitch(), home.pitch, 0.01) && near(map.getBearing(), 0, 0.01) && !padding.top && !padding.bottom && !padding.left && !padding.right;
+      if (rested) return;
       map[animate ? 'easeTo' : 'jumpTo']({ center: home.center, zoom: home.zoom + zoomShift, pitch: home.pitch, bearing: 0, padding: empty, duration: 500 });
     };
 
