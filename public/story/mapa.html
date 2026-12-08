@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Heatmapa mapa</title>
-<link href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.24.0/mapbox-gl.css" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0d14; overflow: hidden; }
   #map { position: absolute; inset: 0; }
@@ -27,7 +27,7 @@
   if (ratio > 0 && ratio < window.devicePixelRatio) Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio });
   const TAG = query.get('v') ? `?v=${query.get('v')}` : '';
 </script>
-<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.24.0/mapbox-gl.js"></script>
 <script>
   const APP_W = 402;
   const APP_H = 874;
@@ -47,7 +47,11 @@
   });
 
   async function start() {
-    const manifest = await (await fetch(`${BASE}manifest.json${TAG}`)).json();
+    const [manifest, own] = await Promise.all([
+      fetch(`${BASE}manifest.json${TAG}`).then((response) => response.json()),
+      fetch(`${BASE}map-style.json${TAG}`).then((response) => (response.ok ? response.json() : null), () => null),
+    ]);
+    if (own) own.sprite = new URL(`${BASE}map-sprite${TAG}`, location.href).href;
     const home = manifest.home;
     const empty = { top: 0, left: 0, right: 0, bottom: 0 };
     let mode = '3d';
@@ -55,11 +59,9 @@
     let loaded = false;
     controlsBottom(false, manifest.cardStrip);
     mapboxgl.accessToken = decodeURIComponent(location.hash.slice(1));
-    const own = 'heatmapa/cmu1pwp45003801sf36kj669t';
-    const reachable = await fetch(`https://api.mapbox.com/styles/v1/${own}?access_token=${mapboxgl.accessToken}`).then((response) => response.ok, () => false);
     const map = new mapboxgl.Map({
       container: 'map',
-      style: reachable ? `mapbox://styles/${own}` : 'mapbox://styles/mapbox/standard',
+      style: own || 'mapbox://styles/mapbox/standard',
       center: home.center,
       zoom: home.zoom + zoomShift,
       pitch: home.pitch,
