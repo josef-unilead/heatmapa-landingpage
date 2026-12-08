@@ -48,16 +48,11 @@ export default function JobApplicationForm() {
     setError("");
     setLoading(true);
 
-    const { error: dbError } = await supabase.from("partner_inquiries").insert([
-      {
-        name,
-        email,
-        phone,
-        brand,
-        message,
-        website: website || null,
-      },
-    ]);
+    const row = { name, email, brand, website: website || null };
+    let { error: dbError } = await supabase.from("partner_inquiries").insert([{ ...row, phone, message }]);
+    if (dbError) {
+      ({ error: dbError } = await supabase.from("partner_inquiries").insert([{ ...row, message: `${message.slice(0, 1960)}\n\nTelefon: ${phone}` }]));
+    }
 
     setLoading(false);
 
