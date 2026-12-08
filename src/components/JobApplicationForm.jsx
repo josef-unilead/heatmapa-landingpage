@@ -1,11 +1,7 @@
 import { useState, useRef } from "react";
-import { CheckCircle, User, Mail, FileText, Briefcase } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
 import { useLang } from "../lib/i18n";
 import { supabase } from "../lib/supabase";
+import { Consent, Done, Field } from "./site/parts";
 
 function sanitize(str, maxLength = 200) {
   return str.trim().slice(0, maxLength);
@@ -13,20 +9,20 @@ function sanitize(str, maxLength = 200) {
 
 export default function JobApplicationForm() {
   const { t } = useLang();
-  const [form, setForm] = useState({ name: "", email: "", brand: "", message: "", website: "", gdpr: false });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", brand: "", message: "", website: "", gdpr: false });
   const [honeypot, setHoneypot] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const lastSubmit = useRef(0);
 
+  const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+
   async function handleSubmit(e) {
     e.preventDefault();
 
-    // Honeypot
     if (honeypot) return;
 
-    // Rate limit
     const now = Date.now();
     if (now - lastSubmit.current < 3000) {
       setError(t.jfErrRate || "Počkej chvíli před dalším odesláním.");
@@ -36,12 +32,14 @@ export default function JobApplicationForm() {
 
     const name = sanitize(form.name, 100);
     const email = sanitize(form.email, 200).toLowerCase();
+    const phone = sanitize(form.phone, 30).replace(/[\s().-]/g, "");
     const brand = sanitize(form.brand, 200);
     const message = sanitize(form.message, 2000);
     const website = sanitize(form.website, 500);
 
     if (!name) { setError(t.jfErrName); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError(t.jfErrEmail); return; }
+    if (!/^\+?\d{9,15}$/.test(phone)) { setError(t.jfErrPhone); return; }
     if (!brand) { setError(t.jfErrPos); return; }
     if (!message) { setError(t.jfErrMsg); return; }
     if (website && !/^www\.[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(website)) { setError(t.jfErrWebsite); return; }
@@ -54,6 +52,7 @@ export default function JobApplicationForm() {
       {
         name,
         email,
+        phone,
         brand,
         message,
         website: website || null,
@@ -71,116 +70,47 @@ export default function JobApplicationForm() {
   }
 
   return (
-    <section className="px-4 py-12 bg-black md:px-6 md:py-24">
-      <div className="mx-auto max-w-lg text-center">
-        <h2 className="mb-3 text-3xl font-extrabold tracking-tight text-white md:text-4xl">
-          {`${t.jfTitle1} ${t.jfHighlight}`}
-        </h2>
-        <p className="mb-8 text-base leading-7 text-neutral-400">{t.jfSub}</p>
+    <div className="page">
+      <div className="page-intro">
+        <h1 className="page-title">{`${t.jfTitle1} ${t.jfHighlight}`}</h1>
+        <p className="page-lead">{t.jfSub}</p>
+      </div>
 
+      <div className="page-body">
         {submitted ? (
-          <div className="glass glass-card no-hover-card rounded-[32px] border border-white/10 bg-black/20 p-8 shadow-[0_35px_80px_rgba(0,0,0,0.32)]">
-            <CheckCircle className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
-            <p className="text-sm font-medium text-neutral-300">{t.jfSuccess}</p>
-            <p className="mt-1 text-xs text-neutral-500">{t.jfSuccessDesc}</p>
-          </div>
+          <Done title={t.jfSuccess} text={t.jfSuccessDesc} />
         ) : (
-          <form onSubmit={handleSubmit} className="text-left">
-            <div className="glass glass-card no-hover-card rounded-[32px] border border-white/10 bg-black/20 p-6 md:p-8 shadow-[0_35px_80px_rgba(0,0,0,0.32)]">
-              {/* Honeypot */}
-              <input
-                type="text"
-                name="company"
-                value={honeypot}
-                onChange={(e) => setHoneypot(e.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                style={{ position: "absolute", left: "-9999px", opacity: 0 }}
-              />
+          <form className="panel form" onSubmit={handleSubmit} noValidate>
+            <input className="trap" type="text" name="company" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
-              <div className="mb-3">
-                <label className="mb-2 block text-xs font-medium tracking-wide text-neutral-400 uppercase">{t.jfName}</label>
-                <div className="relative">
-                  <User className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
-                  <Input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t.jfNamePlaceholder} className="pl-10" maxLength={100} />
-                </div>
-              </div>
+            <Field label={t.jfName}>
+              <input className="input" type="text" autoComplete="name" value={form.name} onChange={set("name")} placeholder={t.jfNamePlaceholder} maxLength={100} />
+            </Field>
+            <Field label={t.jfEmail}>
+              <input className="input" type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set("email")} placeholder={t.jfEmailPlaceholder} maxLength={200} />
+            </Field>
+            <Field label={t.jfPhone}>
+              <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder={t.jfPhonePlaceholder} maxLength={30} />
+            </Field>
+            <Field label={t.jfPosition}>
+              <input className="input" type="text" autoComplete="organization" value={form.brand} onChange={set("brand")} placeholder={t.jfPositionPlaceholder} maxLength={200} />
+            </Field>
+            <Field label={t.jfPortfolio} hint={t.jfPortfolioOpt}>
+              <input className="input" type="text" inputMode="url" value={form.website} onChange={set("website")} placeholder={t.jfWebsitePlaceholder} maxLength={500} />
+            </Field>
+            <Field label={t.jfAbout}>
+              <textarea className="input" value={form.message} onChange={set("message")} placeholder={t.jfAboutPlaceholder} rows={4} maxLength={2000} />
+            </Field>
 
-              <div className="mb-3">
-                <label className="mb-2 block text-xs font-medium tracking-wide text-neutral-400 uppercase">{t.jfEmail}</label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
-                  <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={t.jfEmailPlaceholder} className="pl-10" maxLength={200} />
-                </div>
-              </div>
+            <Consent checked={form.gdpr} onChange={(gdpr) => setForm({ ...form, gdpr })} text={t.gdprConsent} linkText={t.gdprLink} />
 
-              <div className="mb-3">
-                <label className="mb-2 block text-xs font-medium tracking-wide text-neutral-400 uppercase">{t.jfPosition}</label>
-                <div className="relative">
-                  <Briefcase className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
-                  <Input type="text" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} placeholder={t.jfPositionPlaceholder} className="pl-10" maxLength={200} />
-                </div>
-              </div>
-
-              <div className="mb-3">
-                <label className="mb-2 block text-xs font-medium tracking-wide text-neutral-400 uppercase">
-                  {t.jfPortfolio} <span className="ml-2 normal-case tracking-normal text-neutral-600">{t.jfPortfolioOpt}</span>
-                </label>
-                <div className="relative">
-                  <FileText className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
-                  <Input
-                    type="text"
-                    value={form.website}
-                    onChange={(e) => setForm({ ...form, website: e.target.value })}
-                    placeholder={t.jfWebsitePlaceholder}
-                    className="pl-10"
-                    maxLength={500}
-                    pattern="www\.[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+"
-                    title={t.jfErrWebsite}
-                  />
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <label className="mb-2 block text-xs font-medium tracking-wide text-neutral-400 uppercase">{t.jfAbout}</label>
-                <Textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder={t.jfAboutPlaceholder} rows={4} maxLength={2000} />
-              </div>
-
-              <div className="mb-6">
-                <label className="flex cursor-pointer items-center gap-3">
-                  <div className="relative flex items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={form.gdpr}
-                      onChange={(e) => setForm({ ...form, gdpr: e.target.checked })}
-                      className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-white/15 bg-white/5 transition-all checked:border-orange-500/50 checked:bg-orange-500/20 outline-none"
-                    />
-                    <svg
-                      className="pointer-events-none absolute h-3 w-3 text-orange-400 opacity-0 peer-checked:opacity-100 transition-opacity"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                    >
-                      <path d="M11.5 4L5.5 10L2.5 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-                  <span className="text-xs text-neutral-500">
-                    {t.gdprConsent}{" "}
-                    <Link to="/privacypolicy" className="text-orange-400/70 underline underline-offset-2 hover:text-orange-400">
-                      {t.gdprLink}
-                    </Link>
-                  </span>
-                </label>
-              </div>
-
-              {error && <p className="mb-4 text-xs text-red-400/80">{error}</p>}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? t.jfSubmitting : t.jfSubmit}
-              </Button>
-            </div>
+            {error && <p className="alert" role="alert">{error}</p>}
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? t.jfSubmitting : t.jfSubmit}
+            </button>
           </form>
         )}
       </div>
-    </section>
+    </div>
   );
 }
