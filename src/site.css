@@ -1,7 +1,7 @@
-@font-face { font-family: 'Outfit'; font-weight: 400; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Regular.ttf') format('truetype'); }
-@font-face { font-family: 'Outfit'; font-weight: 500; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Medium.ttf') format('truetype'); }
-@font-face { font-family: 'Outfit'; font-weight: 600; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-SemiBold.ttf') format('truetype'); }
-@font-face { font-family: 'Outfit'; font-weight: 700; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Outfit'; font-weight: 400; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 500; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 600; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 700; font-style: normal; font-display: swap; src: url('/story/assets/fonts/Outfit-Bold.woff2') format('woff2'); }
 
 .site {
   --s-text: #f5f5f7;
