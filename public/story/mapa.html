@@ -49,9 +49,11 @@
     let loaded = false;
     controlsBottom(false, manifest.cardStrip);
     mapboxgl.accessToken = decodeURIComponent(location.hash.slice(1));
+    const own = 'heatmapa/cmu1pwp45003801sf36kj669t';
+    const reachable = await fetch(`https://api.mapbox.com/styles/v1/${own}?access_token=${mapboxgl.accessToken}`).then((response) => response.ok, () => false);
     const map = new mapboxgl.Map({
       container: 'map',
-      style: 'mapbox://styles/heatmapa/cmu1pwp45003801sf36kj669t',
+      style: reachable ? `mapbox://styles/${own}` : 'mapbox://styles/mapbox/standard',
       center: home.center,
       zoom: home.zoom + zoomShift,
       pitch: home.pitch,
