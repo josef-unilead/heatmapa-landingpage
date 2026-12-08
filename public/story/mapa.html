@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heatmapa mapa</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d14; overflow: hidden; }
+  #map { position: absolute; inset: 0; }
+  .mapboxgl-canvas { outline: none; }
+  @media (pointer: coarse) { html, body, #map, .mapboxgl-canvas-container, .mapboxgl-canvas { touch-action: none !important; } }
+  .mapboxgl-ctrl-bottom-left { bottom: var(--ctrl-bottom, 0px) !important; transition: bottom 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .pinhint { width: 30px; height: 30px; border-radius: 8px; pointer-events: none; opacity: 0; transition: opacity 140ms ease; }
+  .pinhint.on, .pinhint.out { animation: pinpulse 4.6s ease-in-out 1.1s infinite; }
+  .pinhint.on { opacity: 1; }
+  .pinhint.out { animation-play-state: paused; }
+  @keyframes pinpulse { 0%, 44%, 100% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0); transform: scale(1); } 9%, 31% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); transform: scale(1.12); } 20% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.15); transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .pinhint.on, .pinhint.out { animation: none; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); } .mapboxgl-ctrl-bottom-left { transition: none; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<script>
+  const APP_W = 402;
+  const APP_H = 874;
+  const BASE = 'assets/v2/';
+  const scale = window.innerWidth / APP_W;
+  const zoomShift = Math.log2(scale);
+  const post = (message) => parent.postMessage(message, '*');
+  const controlsBottom = (aboveCard, strip) => {
+    const top = aboveCard ? strip.top - 6 : 776;
+    document.documentElement.style.setProperty('--ctrl-bottom', `${Math.round((APP_H - top) * scale)}px`);
+  };
+  const image = (url) => new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = url;
+  });
+
+  async function start() {
+    const manifest = await (await fetch(`${BASE}manifest.json`)).json();
+    const home = manifest.home;
+    const empty = { top: 0, left: 0, right: 0, bottom: 0 };
+    let mode = '3d';
+    let selected = null;
+    let loaded = false;
+    controlsBottom(false, manifest.cardStrip);
+    mapboxgl.accessToken = decodeURIComponent(location.hash.slice(1));
+    const map = new mapboxgl.Map({
+      container: 'map',
+      style: 'mapbox://styles/heatmapa/cmu1pwp45003801sf36kj669t',
+      center: home.center,
+      zoom: home.zoom + zoomShift,
+      pitch: home.pitch,
+      bearing: 0,
+      maxPitch: 60,
+      minZoom: home.zoom + zoomShift - 1.4,
+      maxZoom: 17 + zoomShift,
+      maxBounds: [[14.404, 50.078], [14.444, 50.1]],
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      scrollZoom: false,
+      boxZoom: false,
+      doubleClickZoom: false,
+      keyboard: false,
+      attributionControl: false,
+      logoPosition: 'bottom-left',
+      config: { basemap: { lightPreset: 'night', show3dObjects: true } },
+    });
+    map.touchZoomRotate.disableRotation();
+    if (matchMedia('(pointer: coarse)').matches) {
+      map.dragPan.disable();
+      map.touchZoomRotate.disable();
+    }
+    map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
+    window.__map = map;
+
+    const holder = document.createElement('div');
+    holder.style.pointerEvents = 'none';
+    const pulse = document.createElement('div');
+    pulse.className = 'pinhint';
+    let pulseTimer = 0;
+    holder.appendChild(pulse);
+    const hintPins = ['strecha', 'kotelna', 'vyhled', 'lampiony', 'sedm', 'uhelna'].map((key) => manifest.pins[key]).filter(Boolean);
+    let hintIndex = 0;
+    const hintMarker = new mapboxgl.Marker({ element: holder, anchor: 'center' }).setLngLat([hintPins[0].lng, hintPins[0].lat]).addTo(map);
+    pulse.addEventListener('animationiteration', () => {
+      hintIndex = (hintIndex + 1) % hintPins.length;
+      hintMarker.setLngLat([hintPins[hintIndex].lng, hintPins[hintIndex].lat]);
+    });
+
+    map.on('style.load', async () => {
+      const entries = Object.entries(manifest.pins);
+      await Promise.all([
+        ...entries.map(async ([key, pin]) => map.addImage(key, await image(BASE + pin.sprite), { pixelRatio: manifest.px })),
+        ...entries.filter(([, pin]) => pin.selected).map(async ([key, pin]) => map.addImage(`${key}-selected`, await image(BASE + pin.selected), { pixelRatio: manifest.px })),
+        image(BASE + manifest.user.sprite).then((el) => map.addImage('user', el, { pixelRatio: manifest.px })),
+      ]);
+      map.addSource('user', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [manifest.user.lng, manifest.user.lat] } } });
+      map.addSource('pins', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: entries.map(([key, pin], index) => ({ type: 'Feature', id: index + 1, properties: { key, card: pin.card || 0 }, geometry: { type: 'Point', coordinates: [pin.lng, pin.lat] } })),
+        },
+      });
+      const layout = { 'icon-size': scale, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-pitch-alignment': 'viewport', 'symbol-z-order': 'viewport-y' };
+      const paint = { 'icon-emissive-strength': 1 };
+      map.addLayer({ id: 'user', type: 'symbol', source: 'user', layout: { ...layout, 'icon-image': 'user' }, paint });
+      map.addLayer({ id: 'pins', type: 'symbol', source: 'pins', layout: { ...layout, 'icon-image': ['get', 'key'] }, paint });
+      entries.filter(([, pin]) => pin.selected).forEach(([key]) => {
+        map.addLayer({
+          id: `selected-${key}`,
+          type: 'symbol',
+          source: 'pins',
+          filter: ['==', ['get', 'key'], key],
+          layout: { ...layout, 'icon-image': `${key}-selected`, visibility: 'none' },
+          paint,
+        });
+      });
+      loaded = true;
+      mark(selected);
+      map.once('idle', () => post({ type: 'map-idle' }));
+    });
+
+    const selectable = Object.keys(manifest.pins).filter((key) => manifest.pins[key].selected);
+    const mark = (key) => {
+      if (!loaded) return;
+      selectable.forEach((name) => map.setLayoutProperty(`selected-${name}`, 'visibility', name === key ? 'visible' : 'none'));
+    };
+    const hitAt = (point) => {
+      if (!loaded) return null;
+      const found = map.queryRenderedFeatures(point, { layers: ['pins'] }).find((f) => f.properties.card);
+      return found ? found.properties : null;
+    };
+    map.on('click', (event) => {
+      const hit = hitAt(event.point);
+      post(hit ? { type: 'pin', key: hit.key, card: hit.card } : { type: 'empty' });
+    });
+    map.on('mousemove', (event) => {
+      map.getCanvas().style.cursor = hitAt(event.point) ? 'pointer' : '';
+    });
+    map.on('dragstart', () => post({ type: 'drag' }));
+
+    const select = (key) => {
+      const pin = manifest.pins[key];
+      if (!pin) return;
+      selected = key;
+      mark(key);
+      controlsBottom(true, manifest.cardStrip);
+      map.easeTo({ center: [pin.lng, pin.lat], padding: { ...empty, bottom: manifest.cardPaddingBottom * scale }, duration: 300 });
+    };
+    const deselect = (animate) => {
+      if (!selected) return;
+      selected = null;
+      mark(null);
+      controlsBottom(false, manifest.cardStrip);
+      const centre = map.unproject([window.innerWidth / 2, window.innerHeight / 2]);
+      map[animate ? 'easeTo' : 'jumpTo']({ center: centre, padding: empty, duration: 300 });
+    };
+    const setMode = (next, animate) => {
+      mode = next;
+      map.setConfigProperty('basemap', 'show3dObjects', next === '3d');
+      map[animate ? 'easeTo' : 'jumpTo']({ pitch: next === '3d' ? 60 : 0, bearing: 0, duration: 300 });
+    };
+    const goHome = (animate) => {
+      selected = null;
+      mark(null);
+      controlsBottom(false, manifest.cardStrip);
+      mode = '3d';
+      map.setConfigProperty('basemap', 'show3dObjects', true);
+      map[animate ? 'easeTo' : 'jumpTo']({ center: home.center, zoom: home.zoom + zoomShift, pitch: home.pitch, bearing: 0, padding: empty, duration: 500 });
+    };
+
+    let forwardWheel = false;
+    window.addEventListener('wheel', (event) => {
+      if (!forwardWheel || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      post({ type: 'wheel', deltaY: event.deltaY, deltaMode: event.deltaMode });
+    }, { passive: false });
+
+    if (matchMedia('(pointer: coarse)').matches) {
+      let from = null;
+      window.addEventListener('pointerdown', (event) => { from = [event.clientX, event.clientY]; });
+      window.addEventListener('pointerup', (event) => {
+        if (!from) return;
+        post({ type: 'swipe', dx: event.clientX - from[0], dy: event.clientY - from[1] });
+        from = null;
+      });
+      window.addEventListener('pointercancel', () => { from = null; });
+    }
+
+    window.addEventListener('message', (event) => {
+      const message = event.data || {};
+      if (message.type === 'select') select(message.key);
+      else if (message.type === 'deselect') deselect(message.animate !== false);
+      else if (message.type === 'mode') setMode(message.mode, message.animate !== false);
+      else if (message.type === 'home') goHome(message.animate === true);
+      else if (message.type === 'hint') {
+        clearTimeout(pulseTimer);
+        if (message.on) { pulse.classList.remove('out'); pulse.classList.add('on'); }
+        else if (pulse.classList.contains('on')) {
+          pulse.classList.add('out');
+          pulse.classList.remove('on');
+          pulseTimer = setTimeout(() => pulse.classList.remove('out'), 200);
+        }
+      }
+      else if (message.type === 'wake') { map.triggerRepaint(); requestAnimationFrame(() => map.triggerRepaint()); }
+      else if (message.type === 'config') forwardWheel = !!message.smoothWheel;
+    });
+  }
+  start();
+</script>
+</body>
+</html>

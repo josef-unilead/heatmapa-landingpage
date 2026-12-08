@@ -1,0 +1,191 @@
+{
+ "px": 3,
+ "screen": [
+  402,
+  874
+ ],
+ "pins": {
+  "kotelna": {
+   "lng": 14.426,
+   "lat": 50.091,
+   "sprite": "pins/kotelna.png",
+   "size": [
+    144,
+    340
+   ],
+   "pass": "pinsE",
+   "selected": "pins/kotelna-selected.png",
+   "selectedSize": [
+    178,
+    178
+   ],
+   "card": 5
+  },
+  "sedm": {
+   "lng": 14.4228,
+   "lat": 50.0892,
+   "sprite": "pins/sedm.png",
+   "size": [
+    142,
+    340
+   ],
+   "pass": "pinsW",
+   "selected": "pins/sedm-selected.png",
+   "selectedSize": [
+    176,
+    178
+   ],
+   "card": 2
+  },
+  "strecha": {
+   "lng": 14.4243,
+   "lat": 50.0872,
+   "sprite": "pins/strecha.png",
+   "size": [
+    144,
+    338
+   ],
+   "pass": "pinsE",
+   "selected": "pins/strecha-selected.png",
+   "selectedSize": [
+    178,
+    178
+   ],
+   "card": 1
+  },
+  "vyhled": {
+   "lng": 14.4216,
+   "lat": 50.09,
+   "sprite": "pins/vyhled.png",
+   "size": [
+    144,
+    340
+   ],
+   "pass": "pinsW",
+   "selected": "pins/vyhled-selected.png",
+   "selectedSize": [
+    178,
+    178
+   ],
+   "card": 3
+  },
+  "uhelna": {
+   "lng": 14.4249,
+   "lat": 50.0899,
+   "sprite": "pins/uhelna.png",
+   "size": [
+    144,
+    338
+   ],
+   "pass": "pinsE",
+   "selected": "pins/uhelna-selected.png",
+   "selectedSize": [
+    176,
+    178
+   ],
+   "card": 4
+  },
+  "roh": {
+   "lng": 14.4222,
+   "lat": 50.0907,
+   "sprite": "pins/roh.png",
+   "size": [
+    136,
+    338
+   ],
+   "pass": "pinsW"
+  },
+  "lampiony": {
+   "lng": 14.4243,
+   "lat": 50.0913,
+   "sprite": "pins/lampiony.png",
+   "size": [
+    144,
+    338
+   ],
+   "pass": "pinsE",
+   "selected": "pins/lampiony-selected.png",
+   "selectedSize": [
+    178,
+    178
+   ],
+   "card": 6
+  },
+  "sklep": {
+   "lng": 14.4236,
+   "lat": 50.0884,
+   "sprite": "pins/sklep.png",
+   "size": [
+    136,
+    338
+   ],
+   "pass": "pinsW"
+  }
+ },
+ "cards": {
+  "1": {
+   "venue": "strecha",
+   "file": "card-1.webp",
+   "single": "card-single-1.webp",
+   "left": 14.0,
+   "width": 374.0
+  },
+  "2": {
+   "venue": "sedm",
+   "file": "card-2.webp",
+   "single": "card-single-2.webp",
+   "left": 14.0,
+   "width": 374.0
+  },
+  "3": {
+   "venue": "vyhled",
+   "file": "card-3.webp",
+   "single": "card-single-3.webp",
+   "left": 14.0,
+   "width": 374.0
+  },
+  "4": {
+   "venue": "uhelna",
+   "file": "card-4.webp",
+   "single": "card-single-4.webp",
+   "left": 14.0,
+   "width": 374.0
+  },
+  "5": {
+   "venue": "kotelna",
+   "file": "card-5.webp",
+   "single": "card-single-5.webp",
+   "left": 14.0,
+   "width": 374.0
+  },
+  "6": {
+   "venue": "lampiony",
+   "file": "card-6.webp",
+   "single": "card-single-6.webp",
+   "left": 14.0,
+   "width": 374.0
+  }
+ },
+ "cardStrip": {
+  "top": 458.0,
+  "height": 308.0
+ },
+ "home": {
+  "center": [
+   14.4235,
+   50.089
+  ],
+  "zoom": 15.7,
+  "pitch": 60
+ },
+ "cardPaddingBottom": 415.85,
+ "user": {
+  "lng": 14.4212,
+  "lat": 50.0876,
+  "sprite": "pins/user.png",
+  "size": [
+   62,
+   64
+  ]
+ }
+}

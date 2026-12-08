@@ -1,0 +1,146 @@
+{
+ "now-search": {
+  "frames": 597,
+  "duration": 9.95,
+  "settle": 0.35,
+  "dropped": 3,
+  "switches": [],
+  "first_diffs": [
+   4.4,
+   3.9,
+   8.3,
+   3.9
+  ]
+ },
+ "search-now": {
+  "frames": 23,
+  "duration": 0.383,
+  "settle": 0.367,
+  "dropped": 1,
+  "first_diffs": [
+   6.6,
+   7.0,
+   8.3,
+   5.6
+  ]
+ },
+ "search-venues": {
+  "frames": 600,
+  "duration": 10.0,
+  "settle": 1.317,
+  "dropped": 0,
+  "switches": [],
+  "first_diffs": [
+   0.4,
+   1.1,
+   1.5,
+   2.0
+  ]
+ },
+ "venues-feed": {
+  "frames": 21,
+  "duration": 0.35,
+  "settle": 0.333,
+  "dropped": 2,
+  "first_diffs": [
+   5.7,
+   5.5,
+   5.1,
+   4.3
+  ]
+ },
+ "feed-events": {
+  "frames": 14,
+  "duration": 0.233,
+  "settle": 0.217,
+  "dropped": 0,
+  "first_diffs": [
+   1.7,
+   1.0,
+   1.1,
+   1.1
+  ]
+ },
+ "events-social": {
+  "frames": 19,
+  "duration": 0.317,
+  "settle": 0.3,
+  "dropped": 3,
+  "first_diffs": [
+   15.8,
+   4.8,
+   3.4,
+   3.1
+  ]
+ },
+ "social-profile": {
+  "frames": 19,
+  "duration": 0.317,
+  "settle": 0.3,
+  "dropped": 6,
+  "first_diffs": [
+   1.5,
+   1.5,
+   1.0,
+   1.9
+  ]
+ },
+ "feed-moment": {
+  "frames": 600,
+  "duration": 10.0,
+  "settle": 0.583,
+  "dropped": 0,
+  "switches": [
+   5.5,
+   5.52,
+   5.53,
+   5.55,
+   5.58
+  ],
+  "first_diffs": [
+   0.0,
+   13.8,
+   11.2,
+   6.4
+  ]
+ },
+ "moment-feed": {
+  "frames": 31,
+  "duration": 0.517,
+  "settle": 0.5,
+  "dropped": 0,
+  "first_diffs": [
+   0.2,
+   0.7,
+   7.9,
+   5.6
+  ]
+ },
+ "events-photo": {
+  "frames": 600,
+  "duration": 10.0,
+  "settle": 0.6,
+  "dropped": 0,
+  "switches": [
+   5.5
+  ],
+  "first_diffs": [
+   0.0,
+   8.5,
+   12.8,
+   9.6
+  ]
+ },
+ "photo-events": {
+  "frames": 31,
+  "duration": 0.517,
+  "settle": 0.5,
+  "dropped": 0,
+  "first_diffs": [
+   0.6,
+   2.3,
+   3.4,
+   4.1
+  ]
+ }
+}
